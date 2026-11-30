@@ -1,0 +1,485 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and application preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "aiDetailLevel": {
+          "type": "string",
+          "enum": ["concise", "balanced", "detailed"]
+        },
+        "autoSavePhotos": {
+          "type": "boolean"
+        },
+        "notificationsEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "theme", "language", "aiDetailLevel", "autoSavePhotos", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "A user-defined physical room or personal space tracked in RoomSense AI.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["bedroom", "living_room", "study_room", "kitchen", "bathroom", "workspace", "custom"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "latestOverallScore": {
+          "type": "number"
+        },
+        "latestCleanlinessScore": {
+          "type": "number"
+        },
+        "latestOrganizationScore": {
+          "type": "number"
+        },
+        "scanCount": {
+          "type": "integer"
+        },
+        "weights": {
+          "type": "object",
+          "description": "Configurable 7-dimension scoring weights summing to 100."
+        },
+        "lastScannedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "name", "type", "description", "scanCount", "weights", "createdAt", "updatedAt"]
+    },
+    "RoomPreference": {
+      "title": "RoomPreference",
+      "description": "Personalized room memory mapping an object to its designated storage location.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "objectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["clothing", "personal_belongings", "study_workspace", "furniture", "waste_cleaning", "household_other"]
+        },
+        "preferredLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "storageType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "frequency": {
+          "type": "string",
+          "enum": ["daily", "occasional", "seasonal"]
+        },
+        "clothingStatus": {
+          "type": "string",
+          "enum": ["clean", "laundry", "not_applicable"]
+        },
+        "temporaryLocation": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "confirmedByUser": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "roomId", "objectName", "category", "preferredLocation", "frequency", "clothingStatus", "confirmedByUser", "createdAt", "updatedAt"]
+    },
+    "RoomScan": {
+      "title": "RoomScan",
+      "description": "AI room analysis record containing cleanliness/organization scores and optional user-approved compressed photo.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["camera", "upload"]
+        },
+        "photoSaved": {
+          "type": "boolean"
+        },
+        "thumbnailDataUrl": {
+          "type": "string",
+          "maxLength": 450000
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "lightingAndClarity": {
+          "type": "string",
+          "enum": ["good", "moderate", "low"]
+        },
+        "overallScore": {
+          "type": "number"
+        },
+        "cleanlinessScore": {
+          "type": "number"
+        },
+        "organizationScore": {
+          "type": "number"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "detectedObjectsCount": {
+          "type": "integer"
+        },
+        "misplacedCount": {
+          "type": "integer"
+        },
+        "issueCount": {
+          "type": "integer"
+        },
+        "dimensionScores": {
+          "type": "object",
+          "description": "7-dimension scoring map with raw scores, confidence, applicability, and reasons."
+        },
+        "uncertaintyNotes": {
+          "type": "array",
+          "description": "Bounded list of AI uncertainty notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "roomId", "roomName", "sourceType", "photoSaved", "summary", "lightingAndClarity", "overallScore", "cleanlinessScore", "organizationScore", "confidence", "detectedObjectsCount", "misplacedCount", "issueCount", "dimensionScores", "createdAt"]
+    },
+    "DetectedObject": {
+      "title": "DetectedObject",
+      "description": "Individual object recognized during a room scan with bounding box and user feedback.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scanId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["clothing", "personal_belongings", "study_workspace", "furniture", "waste_cleaning", "household_other"]
+        },
+        "locationInImage": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "bbox": {
+          "type": "object"
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "condition": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "isMisplaced": {
+          "type": "boolean"
+        },
+        "whyAttentionNeeded": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "recommendedAction": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "suggestedDestination": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "needsConfirmation": {
+          "type": "boolean"
+        },
+        "userFeedback": {
+          "type": "string",
+          "enum": ["none", "confirmed", "incorrect", "temporary"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "roomId", "scanId", "name", "category", "locationInImage", "bbox", "confidence", "condition", "isMisplaced", "whyAttentionNeeded", "recommendedAction", "suggestedDestination", "needsConfirmation", "userFeedback", "createdAt"]
+    },
+    "CleaningTask": {
+      "title": "CleaningTask",
+      "description": "Prioritized cleaning or organization action derived from an actual room scan.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scanId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "problem": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "suggestedDestination": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "relatedObjectName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "priorityLabel": {
+          "type": "string",
+          "enum": ["hygiene", "safety", "misplaced", "bed_clothes", "workspace", "minor"]
+        },
+        "estimatedMinutes": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed", "skipped", "not_applicable", "incorrect"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "roomId", "scanId", "title", "problem", "location", "reason", "action", "suggestedDestination", "priority", "priorityLabel", "estimatedMinutes", "status", "createdAt", "updatedAt"]
+    },
+    "ProgressRecord": {
+      "title": "ProgressRecord",
+      "description": "Daily snapshot of room organization and cleanliness progress.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "overallScore": {
+          "type": "number"
+        },
+        "cleanlinessScore": {
+          "type": "number"
+        },
+        "organizationScore": {
+          "type": "number"
+        },
+        "tasksCompleted": {
+          "type": "integer"
+        },
+        "scansCompleted": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "roomId", "dateKey", "overallScore", "cleanlinessScore", "organizationScore", "tasksCompleted", "scansCompleted", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and private settings, strictly accessible only by the owning user."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Rooms owned by authenticated users."
+    },
+    "/room_preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/RoomPreference" },
+      "description": "Personalized object storage preferences (Room Memory) linked to a user and room."
+    },
+    "/room_scans/{scanId}": {
+      "schema": { "$ref": "#/entities/RoomScan" },
+      "description": "AI room scan snapshots and score evaluations belonging to a user and room."
+    },
+    "/detected_objects/{objectId}": {
+      "schema": { "$ref": "#/entities/DetectedObject" },
+      "description": "Detected objects for a given room scan."
+    },
+    "/cleaning_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CleaningTask" },
+      "description": "Prioritized cleaning tasks generated from room scans."
+    },
+    "/progress_records/{recordId}": {
+      "schema": { "$ref": "#/entities/ProgressRecord" },
+      "description": "Daily room progress history records."
+    }
+  }
+}

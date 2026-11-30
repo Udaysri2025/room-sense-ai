@@ -1,0 +1,367 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function ownsRoom(roomId) {
+      return isValidId(roomId)
+        && exists(/databases/$(database)/documents/rooms/$(roomId))
+        && get(/databases/$(database)/documents/rooms/$(roomId)).data.userId == request.auth.uid;
+    }
+
+    function ownsScan(scanId) {
+      return isValidId(scanId)
+        && exists(/databases/$(database)/documents/room_scans/$(scanId))
+        && get(/databases/$(database)/documents/room_scans/$(scanId)).data.userId == request.auth.uid;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['clothing', 'personal_belongings', 'study_workspace', 'furniture', 'waste_cleaning', 'household_other'];
+    }
+
+    function isValidRoomWeights(w) {
+      return w is map
+        && w.keys().hasAll(['floorOrganization', 'bedArrangement', 'objectPlacement', 'workspaceOrganization', 'surfaceCleanliness', 'wasteManagement', 'storageOrganization'])
+        && w.keys().hasOnly(['floorOrganization', 'bedArrangement', 'objectPlacement', 'workspaceOrganization', 'surfaceCleanliness', 'wasteManagement', 'storageOrganization'])
+        && w.floorOrganization is number && w.floorOrganization >= 0 && w.floorOrganization <= 100
+        && w.bedArrangement is number && w.bedArrangement >= 0 && w.bedArrangement <= 100
+        && w.objectPlacement is number && w.objectPlacement >= 0 && w.objectPlacement <= 100
+        && w.workspaceOrganization is number && w.workspaceOrganization >= 0 && w.workspaceOrganization <= 100
+        && w.surfaceCleanliness is number && w.surfaceCleanliness >= 0 && w.surfaceCleanliness <= 100
+        && w.wasteManagement is number && w.wasteManagement >= 0 && w.wasteManagement <= 100
+        && w.storageOrganization is number && w.storageOrganization >= 0 && w.storageOrganization <= 100;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'theme', 'language', 'aiDetailLevel', 'autoSavePhotos', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'theme', 'language', 'aiDetailLevel', 'autoSavePhotos', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.theme in ['light', 'dark']
+        && data.language is string && data.language.size() >= 2 && data.language.size() <= 16
+        && data.aiDetailLevel in ['concise', 'balanced', 'detailed']
+        && data.autoSavePhotos is bool
+        && data.notificationsEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll(['userId', 'name', 'type', 'description', 'scanCount', 'weights', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'type', 'description', 'latestOverallScore', 'latestCleanlinessScore', 'latestOrganizationScore', 'scanCount', 'weights', 'lastScannedAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.type in ['bedroom', 'living_room', 'study_room', 'kitchen', 'bathroom', 'workspace', 'custom']
+        && data.description is string && data.description.size() <= 300
+        && (!('latestOverallScore' in data) || (data.latestOverallScore is number && data.latestOverallScore >= 0 && data.latestOverallScore <= 100))
+        && (!('latestCleanlinessScore' in data) || (data.latestCleanlinessScore is number && data.latestCleanlinessScore >= 0 && data.latestCleanlinessScore <= 100))
+        && (!('latestOrganizationScore' in data) || (data.latestOrganizationScore is number && data.latestOrganizationScore >= 0 && data.latestOrganizationScore <= 100))
+        && data.scanCount is int && data.scanCount >= 0 && data.scanCount <= 100000
+        && isValidRoomWeights(data.weights)
+        && (!('lastScannedAt' in data) || data.lastScannedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomPreference(data) {
+      return data.keys().hasAll(['userId', 'roomId', 'objectName', 'category', 'preferredLocation', 'frequency', 'clothingStatus', 'confirmedByUser', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'roomId', 'objectName', 'category', 'preferredLocation', 'storageType', 'frequency', 'clothingStatus', 'temporaryLocation', 'notes', 'confirmedByUser', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.roomId)
+        && data.objectName is string && data.objectName.size() >= 1 && data.objectName.size() <= 80
+        && isValidCategory(data.category)
+        && data.preferredLocation is string && data.preferredLocation.size() >= 1 && data.preferredLocation.size() <= 160
+        && (!('storageType' in data) || (data.storageType is string && data.storageType.size() <= 60))
+        && data.frequency in ['daily', 'occasional', 'seasonal']
+        && data.clothingStatus in ['clean', 'laundry', 'not_applicable']
+        && (!('temporaryLocation' in data) || (data.temporaryLocation is string && data.temporaryLocation.size() <= 160))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.confirmedByUser is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomScan(data) {
+      return data.keys().hasAll(['userId', 'roomId', 'roomName', 'sourceType', 'photoSaved', 'summary', 'lightingAndClarity', 'overallScore', 'cleanlinessScore', 'organizationScore', 'confidence', 'detectedObjectsCount', 'misplacedCount', 'issueCount', 'dimensionScores', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'roomId', 'roomName', 'sourceType', 'photoSaved', 'thumbnailDataUrl', 'summary', 'lightingAndClarity', 'overallScore', 'cleanlinessScore', 'organizationScore', 'confidence', 'detectedObjectsCount', 'misplacedCount', 'issueCount', 'dimensionScores', 'uncertaintyNotes', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.roomId)
+        && data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 80
+        && data.sourceType in ['camera', 'upload']
+        && data.photoSaved is bool
+        && (!('thumbnailDataUrl' in data) || (data.thumbnailDataUrl is string && data.thumbnailDataUrl.size() <= 450000))
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000
+        && data.lightingAndClarity in ['good', 'moderate', 'low']
+        && data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100
+        && data.cleanlinessScore is number && data.cleanlinessScore >= 0 && data.cleanlinessScore <= 100
+        && data.organizationScore is number && data.organizationScore >= 0 && data.organizationScore <= 100
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 1
+        && data.detectedObjectsCount is int && data.detectedObjectsCount >= 0 && data.detectedObjectsCount <= 200
+        && data.misplacedCount is int && data.misplacedCount >= 0 && data.misplacedCount <= 200
+        && data.issueCount is int && data.issueCount >= 0 && data.issueCount <= 200
+        && data.dimensionScores is map
+        && data.dimensionScores.keys().hasOnly(['floorOrganization', 'bedArrangement', 'objectPlacement', 'workspaceOrganization', 'surfaceCleanliness', 'wasteManagement', 'storageOrganization'])
+        && (!('uncertaintyNotes' in data) || (data.uncertaintyNotes is list && data.uncertaintyNotes.size() <= 15 && (data.uncertaintyNotes.size() == 0 || data.uncertaintyNotes[0] is string)))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBbox(b) {
+      return b is map
+        && b.keys().hasAll(['ymin', 'xmin', 'ymax', 'xmax'])
+        && b.keys().hasOnly(['ymin', 'xmin', 'ymax', 'xmax'])
+        && b.ymin is number && b.ymin >= 0 && b.ymin <= 1000
+        && b.xmin is number && b.xmin >= 0 && b.xmin <= 1000
+        && b.ymax is number && b.ymax >= 0 && b.ymax <= 1000
+        && b.xmax is number && b.xmax >= 0 && b.xmax <= 1000;
+    }
+
+    function isValidDetectedObject(data) {
+      return data.keys().hasAll(['userId', 'roomId', 'scanId', 'name', 'category', 'locationInImage', 'bbox', 'confidence', 'condition', 'isMisplaced', 'whyAttentionNeeded', 'recommendedAction', 'suggestedDestination', 'needsConfirmation', 'userFeedback', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'roomId', 'scanId', 'name', 'category', 'locationInImage', 'bbox', 'confidence', 'condition', 'isMisplaced', 'whyAttentionNeeded', 'recommendedAction', 'suggestedDestination', 'needsConfirmation', 'userFeedback', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.roomId)
+        && isValidId(data.scanId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isValidCategory(data.category)
+        && data.locationInImage is string && data.locationInImage.size() <= 160
+        && isValidBbox(data.bbox)
+        && data.confidence is number && data.confidence >= 0 && data.confidence <= 1
+        && data.condition is string && data.condition.size() <= 120
+        && data.isMisplaced is bool
+        && data.whyAttentionNeeded is string && data.whyAttentionNeeded.size() <= 300
+        && data.recommendedAction is string && data.recommendedAction.size() <= 300
+        && data.suggestedDestination is string && data.suggestedDestination.size() <= 160
+        && data.needsConfirmation is bool
+        && data.userFeedback in ['none', 'confirmed', 'incorrect', 'temporary']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCleaningTask(data) {
+      return data.keys().hasAll(['userId', 'roomId', 'scanId', 'title', 'problem', 'location', 'reason', 'action', 'suggestedDestination', 'priority', 'priorityLabel', 'estimatedMinutes', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'roomId', 'scanId', 'title', 'problem', 'location', 'reason', 'action', 'suggestedDestination', 'relatedObjectName', 'priority', 'priorityLabel', 'estimatedMinutes', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.roomId)
+        && isValidId(data.scanId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.problem is string && data.problem.size() <= 240
+        && data.location is string && data.location.size() <= 160
+        && data.reason is string && data.reason.size() <= 300
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 300
+        && data.suggestedDestination is string && data.suggestedDestination.size() <= 160
+        && (!('relatedObjectName' in data) || (data.relatedObjectName is string && data.relatedObjectName.size() <= 100))
+        && data.priority is int && data.priority >= 1 && data.priority <= 6
+        && data.priorityLabel in ['hygiene', 'safety', 'misplaced', 'bed_clothes', 'workspace', 'minor']
+        && data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 240
+        && data.status in ['pending', 'completed', 'skipped', 'not_applicable', 'incorrect']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProgressRecord(data) {
+      return data.keys().hasAll(['userId', 'roomId', 'dateKey', 'overallScore', 'cleanlinessScore', 'organizationScore', 'tasksCompleted', 'scansCompleted', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'roomId', 'dateKey', 'overallScore', 'cleanlinessScore', 'organizationScore', 'tasksCompleted', 'scansCompleted', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.roomId)
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100
+        && data.cleanlinessScore is number && data.cleanlinessScore >= 0 && data.cleanlinessScore <= 100
+        && data.organizationScore is number && data.organizationScore >= 0 && data.organizationScore <= 100
+        && data.tasksCompleted is int && data.tasksCompleted >= 0 && data.tasksCompleted <= 10000
+        && data.scansCompleted is int && data.scansCompleted >= 0 && data.scansCompleted <= 10000
+        && data.createdAt is timestamp;
+    }
+
+    // 1. User Profiles (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'theme', 'language', 'aiDetailLevel', 'autoSavePhotos', 'notificationsEnabled', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 2. Rooms
+    match /rooms/{roomId} {
+      allow get: if isValidId(roomId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(roomId)
+        && isVerified()
+        && isValidRoom(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(roomId)
+        && isVerified()
+        && existing().userId == request.auth.uid
+        && isValidRoom(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'description', 'weights', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['latestOverallScore', 'latestCleanlinessScore', 'latestOrganizationScore', 'scanCount', 'lastScannedAt', 'updatedAt'])
+        );
+      allow delete: if isValidId(roomId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // 3. Room Memory Preferences
+    match /room_preferences/{prefId} {
+      allow get: if isValidId(prefId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(prefId)
+        && isVerified()
+        && isValidRoomPreference(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsRoom(incoming().roomId);
+      allow update: if isValidId(prefId)
+        && isVerified()
+        && existing().userId == request.auth.uid
+        && isValidRoomPreference(incoming())
+        && incoming().userId == existing().userId
+        && incoming().roomId == existing().roomId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['objectName', 'category', 'preferredLocation', 'storageType', 'frequency', 'clothingStatus', 'temporaryLocation', 'notes', 'confirmedByUser', 'updatedAt']);
+      allow delete: if isValidId(prefId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // 4. Room Scans
+    match /room_scans/{scanId} {
+      allow get: if isValidId(scanId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(scanId)
+        && isVerified()
+        && isValidRoomScan(incoming())
+        && incoming().createdAt == request.time
+        && ownsRoom(incoming().roomId);
+      allow update: if isValidId(scanId)
+        && isVerified()
+        && existing().userId == request.auth.uid
+        && isValidRoomScan(incoming())
+        && incoming().userId == existing().userId
+        && incoming().roomId == existing().roomId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['photoSaved', 'thumbnailDataUrl']);
+      allow delete: if isValidId(scanId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // 5. Detected Objects
+    match /detected_objects/{objectId} {
+      allow get: if isValidId(objectId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(objectId)
+        && isVerified()
+        && isValidDetectedObject(incoming())
+        && incoming().createdAt == request.time
+        && ownsRoom(incoming().roomId)
+        && ownsScan(incoming().scanId);
+      allow update: if isValidId(objectId)
+        && isVerified()
+        && existing().userId == request.auth.uid
+        && isValidDetectedObject(incoming())
+        && incoming().userId == existing().userId
+        && incoming().roomId == existing().roomId
+        && incoming().scanId == existing().scanId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['userFeedback', 'isMisplaced', 'suggestedDestination', 'needsConfirmation']);
+      allow delete: if isValidId(objectId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // 6. Cleaning Tasks
+    match /cleaning_tasks/{taskId} {
+      allow get: if isValidId(taskId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(taskId)
+        && isVerified()
+        && isValidCleaningTask(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsRoom(incoming().roomId)
+        && ownsScan(incoming().scanId);
+      allow update: if isValidId(taskId)
+        && isVerified()
+        && existing().userId == request.auth.uid
+        && isValidCleaningTask(incoming())
+        && incoming().userId == existing().userId
+        && incoming().roomId == existing().roomId
+        && incoming().scanId == existing().scanId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'action', 'suggestedDestination', 'updatedAt'])
+        );
+      allow delete: if isValidId(taskId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // 7. Progress Records
+    match /progress_records/{recordId} {
+      allow get: if isValidId(recordId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(recordId)
+        && isVerified()
+        && isValidProgressRecord(incoming())
+        && incoming().createdAt == request.time
+        && ownsRoom(incoming().roomId);
+      allow update: if isValidId(recordId)
+        && isVerified()
+        && existing().userId == request.auth.uid
+        && isValidProgressRecord(incoming())
+        && incoming().userId == existing().userId
+        && incoming().roomId == existing().roomId
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['overallScore', 'cleanlinessScore', 'organizationScore', 'tasksCompleted', 'scansCompleted']);
+      allow delete: if isValidId(recordId) && isVerified() && existing().userId == request.auth.uid;
+    }
+  }
+}
