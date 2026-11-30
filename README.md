@@ -8,6 +8,20 @@ Room Sense AI is an AI-powered room intelligence platform that helps people unde
 **GitHub repository:** https://github.com/Udaysri2025/room-sense-ai
 
 ---
+## Application Preview
+
+### Dashboard & Scan Report
+![Room Sense AI Dashboard](./screenshots/P1.png)
+
+### Detected Objects & Spatial Map
+![AI Room Analysis](./screenshots/P2.png)
+
+### Recognized Items (Organized or Misplaced)
+![Room Analysis Report](./screenshots/P3.png)
+
+### Suggestions & Maintenance Plan
+![Room Memory](./screenshots/P4.png)
+---
 
 ## The Problem
 
